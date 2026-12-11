@@ -2,7 +2,9 @@ import { defineConfig } from 'vitest/config'
 
 try {
   process.loadEnvFile('.env')
-} catch {}
+} catch {
+  // sem api/.env (a subida ainda não rodou): DATABASE_URL_TEST fica vazio e os testes avisam
+}
 
 export default defineConfig({
   test: {

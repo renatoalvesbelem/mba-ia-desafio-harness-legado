@@ -1,10 +1,22 @@
 import { NextFunction, Request, Response } from 'express'
 import jwt from 'jsonwebtoken'
+import { JWT_SECRET } from '../../config/settings'
+import { CurrentUser, Role } from '../../domain/ticket'
 
-const secret = process.env.JWT_SECRET || 'dev-secret'
+const currentUsers = new WeakMap<Request, CurrentUser>()
+
+function setCurrentUser(req: Request, user: CurrentUser) {
+  currentUsers.set(req, user)
+}
+
+export function currentUser(req: Request): CurrentUser {
+  const user = currentUsers.get(req)
+  if (!user) throw new Error('requisição sem usuário autenticado')
+  return user
+}
 
 export function signToken(user: { id: string; role: string }) {
-  return jwt.sign({ sub: user.id, role: user.role }, secret, { expiresIn: '8h' })
+  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { expiresIn: '8h' })
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -13,17 +25,18 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     return res.status(401).json({ error: 'unauthorized', message: 'Token ausente' })
   }
   try {
-    const payload: any = jwt.verify(header.slice(7), secret)
-    ;(req as any).user = { id: payload.sub, role: payload.role }
+    const payload = jwt.verify(header.slice(7), JWT_SECRET)
+    if (typeof payload === 'string') throw new Error('payload inesperado')
+    setCurrentUser(req, { id: payload.sub as string, role: payload.role as Role })
     next()
-  } catch (err) {
+  } catch {
     return res.status(401).json({ error: 'unauthorized', message: 'Token inválido' })
   }
 }
 
 export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const user = (req as any).user
+    const user = currentUsers.get(req)
     if (!user || !roles.includes(user.role)) {
       return res.status(403).json({ error: 'forbidden', message: 'Sem permissão' })
     }
