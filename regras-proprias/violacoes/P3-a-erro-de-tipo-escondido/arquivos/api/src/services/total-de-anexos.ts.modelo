@@ -1,0 +1,4 @@
+export function totalDeAnexos(anexos: string[]): number {
+  // @ts-expect-error depois eu arrumo
+  return `${anexos.length} anexos`
+}
