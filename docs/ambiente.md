@@ -66,7 +66,7 @@ O padrão é `AI_MODE=fake`: a triagem classifica por palavras-chave e não usa 
 - Integração (`api/test/integration/`): usam um banco separado, que precisa ser criado e migrado uma vez por cópia. Com a cópia no ar, a partir de `api/`:
 
 ```bash
-node --env-file=.env -e "const {execSync}=require('child_process');const u=new URL(process.env.DATABASE_URL_TEST);execSync('npx prisma migrate deploy',{stdio:'inherit',env:{...process.env,DATABASE_URL:u.href}})"
+DATABASE_URL="$(node --env-file=.env -p process.env.DATABASE_URL_TEST)" npx prisma migrate deploy
 npm run test:integration
 ```
 
