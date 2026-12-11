@@ -1,0 +1,11 @@
+#!/bin/sh
+# Gates antes de cada commit. Se qualquer um falhar, o commit é bloqueado.
+#   tipos        G1          tsc em api/ e web/
+#   lint         G2, G5, P1  eslint em api/ e web/
+#   testes       G3          testes unitários da API
+#   arquitetura  G4, G6-G9, P2
+#   codigo-morto G10
+#   supressoes   P3
+# Quem ativa este hook é scripts/subir.mjs (git config core.hooksPath .githooks).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node scripts/gates.mjs tipos lint testes arquitetura codigo-morto supressoes
