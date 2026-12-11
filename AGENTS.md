@@ -46,6 +46,7 @@ O hook de pre-commit roda os gates e bloqueia o commit se falharem.
 - Não renomeie nem mova: `api/src/{main.ts,config,domain,http,services,repositories,integrations}`, `api/src/jobs/triage-worker.ts`, `web/src/main.tsx`. Teste unitário fica ao lado do código (`api/src/**/*.test.ts`).
 - Não edite `blackbox/` nem `kit-gates/`. Não use `npm install` para instalar o que já está no lockfile: é `npm ci` (a subida já faz).
 - Não edite `api/.env` nem `web/.env.local`: são gerados pela subida.
+- Não mate processo por porta ou por padrão de nome (`kill -9`, `pkill -f`): acerta processo de outra cópia ou o seu próprio terminal. Use `node scripts/derrubar.mjs`.
 
 ## Onde está o detalhe
 
