@@ -20,20 +20,22 @@ exigirNode()
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 process.chdir(RAIZ)
 
+// Resumo de cada regra, sem caminho de arquivo: assim uma busca por pasta na
+// saída (ex.: grep web/) só encontra linhas de violação.
 const REGRAS = {
   G1: 'erro de tipo',
-  G2: 'lint (variável ou import sem uso, any explícito...)',
-  G3: 'teste unitário da API falhando',
-  G4: 'http/ não importa @prisma/client nem repositories/',
-  G5: 'process.env só em api/src/config/; import.meta.env só em web/src/config/',
-  G6: 'services/ não importa express, multer nem http/ (nem tipo)',
-  G7: 'openai só é importado em api/src/integrations/',
-  G8: 'web/ não importa arquivos de api/ (nem tipo)',
+  G2: 'lint: variável ou import sem uso, any explícito e o resto do recomendado',
+  G3: 'teste unitário da API que não roda ou não passa',
+  G4: 'a camada http não importa o Prisma nem os repositories',
+  G5: 'variável de ambiente só é lida na pasta config',
+  G6: 'services não importam express, multer nem a camada http (nem como tipo)',
+  G7: 'o pacote openai só é importado na pasta integrations',
+  G8: 'o front não importa arquivos da API (nem como tipo)',
   G9: 'import circular',
   G10: 'arquivo, export ou dependência sem uso',
-  P1: 'endereço fixo (localhost, 127.0.0.1, /tmp) fora de config/',
-  P2: '@prisma/client só é importado em api/src/repositories/',
-  P3: 'comentário de supressão (eslint-disable, @ts-ignore, @ts-expect-error, @ts-nocheck)',
+  P1: 'endereço fixo (host local, pasta temporária) só na pasta config',
+  P2: 'o Prisma só é importado nos repositories',
+  P3: 'comentário de supressão',
 }
 
 const relativo = (caminho) => relative(RAIZ, resolve(RAIZ, caminho)).split(sep).join('/')
@@ -52,6 +54,16 @@ function rodar(comando, args, opcoes = {}) {
 
 const node = (script, args, opcoes) => rodar(process.execPath, [script, ...args], opcoes)
 
+// Caminho do executável de uma ferramenta, lido do package.json dela. Escrever
+// o caminho na mão (bin/alguma-coisa.mjs) quebra em silêncio quando o pacote muda.
+function bin(pasta, pacote, nome = pacote) {
+  const dir = join(RAIZ, pasta, 'node_modules', pacote)
+  const declarado = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).bin
+  const caminho = typeof declarado === 'string' ? declarado : declarado?.[nome]
+  if (!caminho) throw new Error(`o pacote ${pacote} não declara o executável "${nome}"`)
+  return join(dir, caminho)
+}
+
 // Quando a ferramenta quebra sem apontar arquivo, o gate falha do mesmo jeito.
 function falhaDaFerramenta(regra, onde, resultado) {
   const resumo = (resultado.stderr || resultado.stdout).trim().split('\n').slice(-5).join(' | ')
@@ -67,7 +79,7 @@ function lerJson(texto) {
 async function tipos() {
   const violacoes = []
   for (const projeto of ['api', 'web']) {
-    const r = await node(`${projeto}/node_modules/typescript/bin/tsc`, ['--noEmit', '--pretty', 'false', '-p', `${projeto}/tsconfig.json`])
+    const r = await node(bin(projeto, 'typescript', 'tsc'), ['--noEmit', '--pretty', 'false', '-p', `${projeto}/tsconfig.json`])
     let achou = false
     for (const linha of r.stdout.split('\n')) {
       const m = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/.exec(linha)
@@ -85,7 +97,7 @@ async function tipos() {
 const REGRA_DO_LINT = { 'balcao/env-fora-da-config': 'G5', 'balcao/sem-endereco-fixo': 'P1' }
 
 async function lint() {
-  const r = await node('node_modules/eslint/bin/eslint.js', ['api', 'web', '--format', 'json', '--max-warnings', '0'])
+  const r = await node(bin('.', 'eslint'), ['api', 'web', '--format', 'json', '--max-warnings', '0'])
   let arquivos
   try {
     arquivos = lerJson(r.stdout)
@@ -111,7 +123,7 @@ async function testes() {
   const pasta = mkdtempSync(join(tmpdir(), 'balcao-gates-'))
   const saida = join(pasta, 'vitest.json')
   try {
-    const r = await node('node_modules/vitest/vitest.mjs', ['run', '--reporter=json', `--outputFile=${saida}`], { cwd: join(RAIZ, 'api') })
+    const r = await node(bin('api', 'vitest'), ['run', '--reporter=json', `--outputFile=${saida}`], { cwd: join(RAIZ, 'api') })
     let relatorio
     try {
       relatorio = JSON.parse(readFileSync(saida, 'utf8'))
@@ -142,7 +154,7 @@ async function testes() {
 async function arquitetura() {
   const soltos = (pasta) => readdirSync(pasta).filter((n) => /\.(m|c)?(t|j)sx?$/.test(n)).map((n) => `${pasta}/${n}`)
   const alvos = ['api/src', 'api/prisma', 'api/test', 'web/src', ...soltos('api'), ...soltos('web')].filter((a) => existsSync(a))
-  const r = await node('node_modules/dependency-cruiser/bin/dependency-cruiser.mjs', [
+  const r = await node(bin('.', 'dependency-cruiser', 'depcruise'), [
     ...alvos,
     '--config',
     '.dependency-cruiser.cjs',
@@ -192,7 +204,7 @@ const TIPOS_DE_DEPENDENCIA = new Set(['dependencies', 'devDependencies', 'option
 async function codigoMorto() {
   const violacoes = []
   for (const projeto of ['api', 'web']) {
-    const r = await node(join(RAIZ, 'node_modules/knip/bin/knip.js'), ['--reporter', 'json', '--no-progress'], { cwd: join(RAIZ, projeto) })
+    const r = await node(bin('.', 'knip'), ['--reporter', 'json', '--no-progress'], { cwd: join(RAIZ, projeto) })
     let relatorio
     try {
       relatorio = lerJson(r.stdout)
