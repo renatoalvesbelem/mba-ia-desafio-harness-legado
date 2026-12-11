@@ -13,6 +13,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { exigirNode } from './lib/node.mjs'
+
+exigirNode()
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 process.chdir(RAIZ)

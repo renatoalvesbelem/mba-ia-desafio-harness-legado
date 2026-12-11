@@ -5,7 +5,7 @@
   "description": "Ferramentas do harness do Balcão (gates). O código vive em api/ e web/.",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

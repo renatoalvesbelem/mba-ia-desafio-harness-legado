@@ -23,6 +23,7 @@ import {
   portaDoBancoNoAr,
   processosDaCopia,
 } from './lib/copia.mjs'
+import { exigirNode } from './lib/node.mjs'
 
 const SO_DEPS = process.argv.includes('--so-deps')
 const copia = identidade()
@@ -48,8 +49,7 @@ function executar(comando, args, { cwd = RAIZ, env = {}, erro }) {
 }
 
 // --- 1. pré-requisitos ----------------------------------------------------------
-const [maior, menor] = process.versions.node.split('.').map(Number)
-if (maior < 20 || (maior === 20 && menor < 19)) falhar(`Node.js ${process.versions.node} é antigo demais: use uma versão LTS (20.19 ou mais nova).`)
+exigirNode()
 
 // --- 2. dependências (npm ci respeita o lockfile como ele está) -----------------
 function instalar(pasta) {
